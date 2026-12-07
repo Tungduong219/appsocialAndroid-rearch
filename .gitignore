@@ -1,0 +1,26 @@
+*.iml
+.gradle
+.gradle/
+/local.properties
+local.properties
+/.idea/
+.idea/
+.DS_Store
+Thumbs.db
+/build
+**/build/
+/captures
+.externalNativeBuild
+.cxx
+*.apk
+*.aab
+
+# Logs & OS temp
+*.log
+*-debug.log*
+
+# Firebase Functions / Tests dependencies & compiled JS artifacts
+node_modules/
+firebase/functions/lib/
+.firebase/
+firebase/.firebase/
