@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="database" path="app_social_outbox.db" />
+    <exclude domain="database" path="app_social_outbox.db-wal" />
+    <exclude domain="database" path="app_social_outbox.db-shm" />
+    <exclude domain="file" path="pending/" />
+    <exclude domain="sharedpref" path="." />
+</full-backup-content>
