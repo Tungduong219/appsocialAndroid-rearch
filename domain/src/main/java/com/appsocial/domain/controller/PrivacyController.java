@@ -97,10 +97,16 @@ public final class PrivacyController {
             return;
         }
         active = false;
+        manualProtected = false;
+        safeSinceMillis = -1L;
         sensorSubscription.close();
         sensorSubscription = Subscription.NO_OP;
         pendingRevealTask.close();
         pendingRevealTask = Subscription.NO_OP;
+    }
+
+    public synchronized boolean isManualProtected() {
+        return manualProtected;
     }
 
     public synchronized void setManualProtected(boolean enabled) {

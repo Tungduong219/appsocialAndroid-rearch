@@ -34,7 +34,6 @@ public final class ChatViewModel extends ViewModel {
     private Subscription recentSub = Subscription.NO_OP;
     private Subscription msgSub = Subscription.NO_OP;
     private Subscription outboxSub = Subscription.NO_OP;
-    private boolean manualPrivacy = false;
 
     public ChatViewModel(
             AuthGateway authGateway,
@@ -91,8 +90,7 @@ public final class ChatViewModel extends ViewModel {
     }
 
     public void toggleManualPrivacy() {
-        manualPrivacy = !manualPrivacy;
-        privacyController.setManualProtected(manualPrivacy);
+        privacyController.setManualProtected(!privacyController.isManualProtected());
     }
 
     public LiveData<List<RecentChat>> getRecentChats() { return recentChats; }

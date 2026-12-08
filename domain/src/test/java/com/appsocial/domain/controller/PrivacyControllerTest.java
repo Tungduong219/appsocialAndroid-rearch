@@ -124,5 +124,12 @@ public class PrivacyControllerTest {
         clock.now += 200;
         controller.setManualProtected(false);
         assertEquals(PrivacyState.VISIBLE, controller.getCurrentState());
+
+        // ISSUE-04: Leaving screen via stop() resets manual lock so re-entry starts unlocked
+        controller.setManualProtected(true);
+        assertEquals(PrivacyState.PROTECTED, controller.getCurrentState());
+        controller.stop();
+        controller.start();
+        assertEquals(PrivacyState.VISIBLE, controller.getCurrentState());
     }
 }

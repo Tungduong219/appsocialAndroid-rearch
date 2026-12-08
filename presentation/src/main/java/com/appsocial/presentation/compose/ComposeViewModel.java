@@ -102,7 +102,6 @@ public final class ComposeViewModel extends ViewModel {
     private Subscription outboxSub = Subscription.NO_OP;
 
     private long draftVersion = 0L;
-    private boolean manualPrivacyOn = false;
     private String draftId = null;
 
     public ComposeViewModel(
@@ -190,8 +189,7 @@ public final class ComposeViewModel extends ViewModel {
     }
 
     public void toggleManualPrivacy() {
-        manualPrivacyOn = !manualPrivacyOn;
-        privacyController.setManualProtected(manualPrivacyOn);
+        privacyController.setManualProtected(!privacyController.isManualProtected());
     }
 
     public void switchCameraLens() {

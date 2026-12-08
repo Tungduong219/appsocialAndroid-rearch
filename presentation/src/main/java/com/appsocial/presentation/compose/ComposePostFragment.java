@@ -25,6 +25,7 @@ import com.appsocial.domain.model.OutboxStatus;
 import com.appsocial.domain.model.SendState;
 import com.appsocial.presentation.common.HardwareBridge;
 import com.appsocial.presentation.common.PresentationHost;
+import com.appsocial.presentation.common.SensorLifecycleBridge;
 import com.appsocial.presentation.databinding.FragmentPostBinding;
 import java.io.File;
 
@@ -86,6 +87,12 @@ public final class ComposePostFragment extends Fragment {
         PresentationHost host = (PresentationHost) requireActivity().getApplication();
         hardwareBridge = host.getHardwareBridge();
         viewModel = new ViewModelProvider(this, host.getViewModelFactory()).get(ComposeViewModel.class);
+
+        getViewLifecycleOwner().getLifecycle().addObserver(new SensorLifecycleBridge(
+                host.getPrivacyController(),
+                binding.privacyOverlay,
+                binding.composeContentContainer
+        ));
 
         setupInteractions();
         observeViewModel();

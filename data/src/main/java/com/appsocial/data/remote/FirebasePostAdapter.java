@@ -13,7 +13,6 @@ import com.appsocial.domain.model.PublishCommand;
 import com.appsocial.domain.model.PublishOperationResult;
 import com.appsocial.domain.port.PostRepository;
 import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.FirebaseFirestoreException;
 import com.google.firebase.firestore.ListenerRegistration;
@@ -361,22 +360,20 @@ public final class FirebasePostAdapter implements PostRepository {
             String reactionType,
             Callback<Result<Void, DomainError>> callback
     ) {
-        com.google.firebase.firestore.DocumentReference postRef = db.collection("users").document(authorUid)
-                .collection("posts").document(postId);
-        com.google.firebase.firestore.DocumentReference reactionRef = postRef.collection("reactions").document(actorUid);
+        com.google.firebase.firestore.DocumentReference reactionRef = db.collection("users").document(authorUid)
+                .collection("posts").document(postId)
+                .collection("reactions").document(actorUid);
 
         db.runTransaction(tx -> {
             DocumentSnapshot snap = tx.get(reactionRef);
             if (snap.exists()) {
                 tx.delete(reactionRef);
-                tx.update(postRef, "reactionCount", FieldValue.increment(-1));
             } else {
                 Map<String, Object> map = new HashMap<>();
                 map.put("actorUid", actorUid);
                 map.put("reactionType", reactionType);
                 map.put("createdAtMillis", System.currentTimeMillis());
                 tx.set(reactionRef, map);
-                tx.update(postRef, "reactionCount", FieldValue.increment(1));
             }
             return null;
         }).addOnSuccessListener(v -> callback.onComplete(Result.success(null)))

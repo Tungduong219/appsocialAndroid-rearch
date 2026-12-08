@@ -127,7 +127,7 @@ public final class CompositionRoot implements HardwareBridge {
         if (BuildConfig.USE_FIREBASE_EMULATOR) {
             String host = BuildConfig.EMULATOR_HOST;
             firebaseAuth.useEmulator(host, 9099);
-            firestore.useEmulator(host, 8080);
+            firestore.useEmulator(host, BuildConfig.FIRESTORE_EMULATOR_PORT);
             storage.useEmulator(host, 9199);
             functions.useEmulator(host, 5001);
         }

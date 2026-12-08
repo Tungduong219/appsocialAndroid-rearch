@@ -18,7 +18,6 @@ import com.appsocial.presentation.R;
 import com.appsocial.presentation.chat.ChatListFragment;
 import com.appsocial.presentation.common.NotificationHelper;
 import com.appsocial.presentation.common.PresentationHost;
-import com.appsocial.presentation.common.SensorLifecycleBridge;
 import com.appsocial.presentation.compose.ComposePostFragment;
 import com.appsocial.presentation.databinding.ActivityMainBinding;
 import com.appsocial.presentation.feed.HomeFragment;
@@ -50,12 +49,6 @@ public final class MainActivity extends AppCompatActivity {
 
         PresentationHost host = (PresentationHost) getApplication();
         viewModel = new ViewModelProvider(this, host.getViewModelFactory()).get(MainViewModel.class);
-
-        getLifecycle().addObserver(new SensorLifecycleBridge(
-                host.getPrivacyController(),
-                binding.privacyOverlay,
-                binding.viewPager
-        ));
 
         setupViewPager();
         setupBottomNav();

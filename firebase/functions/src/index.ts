@@ -1,6 +1,7 @@
 import * as admin from "firebase-admin";
 import * as crypto from "crypto";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
+import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import { onSchedule } from "firebase-functions/v2/scheduler";
 import { logger } from "firebase-functions/v2";
 import nodemailer from "nodemailer";
@@ -21,6 +22,21 @@ if (!admin.apps.length) {
 
 const db = admin.firestore();
 const storage = admin.storage();
+
+function resolveBucket() {
+  const explicit = process.env.FIREBASE_STORAGE_BUCKET;
+  if (explicit && explicit.trim().length > 0) {
+    return storage.bucket(explicit.trim());
+  }
+  const projectId =
+    process.env.GCLOUD_PROJECT ||
+    process.env.GOOGLE_CLOUD_PROJECT ||
+    admin.app().options.projectId;
+  if (projectId) {
+    return storage.bucket(`${projectId}.firebasestorage.app`);
+  }
+  return storage.bucket();
+}
 
 /**
  * AD11: Verifies Storage image generation/hash/MIME, enforces idempotency via PublishOperation ledger,
@@ -100,7 +116,7 @@ export const publishPost = onCall(async (request) => {
   }
 
   // Verify uploaded image in Cloud Storage by exact generation + bytes + magic MIME + SHA-256
-  const bucket = storage.bucket();
+  const bucket = resolveBucket();
   const file = bucket.file(expectedPath);
   const [exists] = await file.exists();
   if (!exists) {
@@ -230,7 +246,7 @@ export const cancelPublish = onCall(async (request) => {
 
   // Clean up pending file if cancelled before commit and postId provided
   if (outcome === "CANCELLED" && isNonEmptyId(postId)) {
-    const file = storage.bucket().file(`users/${uid}/posts/${postId}/image`);
+    const file = resolveBucket().file(`users/${uid}/posts/${postId}/image`);
     await file.delete({ ignoreNotFound: true }).catch(() => undefined);
   }
 
@@ -292,7 +308,7 @@ export const deletePost = onCall(async (request) => {
   });
 
   if (mediaInfo.objectPath) {
-    const file = storage.bucket().file(mediaInfo.objectPath);
+    const file = resolveBucket().file(mediaInfo.objectPath);
     const options = mediaInfo.generation
       ? { ifGenerationMatch: Number(mediaInfo.generation), ignoreNotFound: true }
       : { ignoreNotFound: true };
@@ -309,7 +325,7 @@ export const deletePost = onCall(async (request) => {
  */
 export const cleanupOrphanMedia = onSchedule("every 24 hours", async () => {
   const cutoffMs = Date.now() - 24 * 60 * 60 * 1000;
-  const [files] = await storage.bucket().getFiles({ prefix: "users/" });
+  const [files] = await resolveBucket().getFiles({ prefix: "users/" });
   for (const file of files) {
     const match = /^users\/([^/]+)\/posts\/([^/]+)\/image$/.exec(file.name);
     if (!match) {
@@ -329,6 +345,32 @@ export const cleanupOrphanMedia = onSchedule("every 24 hours", async () => {
     }
   }
 });
+
+/**
+ * AD11: Server-side reactionCount reconciliation keeping posts collection strictly immutable from clients.
+ */
+export const syncReactionCount = onDocumentWritten(
+  "users/{uid}/posts/{postId}/reactions/{actorUid}",
+  async (event) => {
+    const beforeExists = event.data?.before?.exists ?? false;
+    const afterExists = event.data?.after?.exists ?? false;
+    const delta = !beforeExists && afterExists ? 1 : beforeExists && !afterExists ? -1 : 0;
+    if (delta === 0) {
+      return;
+    }
+    const { uid, postId } = event.params;
+    const pRef = postDocRef(db, uid, postId);
+    await db.runTransaction(async (tx) => {
+      const pSnap = await tx.get(pRef);
+      if (!pSnap.exists) {
+        return;
+      }
+      const cur = Number(pSnap.data()?.reactionCount ?? 0);
+      const next = Math.max(0, cur + delta);
+      tx.update(pRef, { reactionCount: next });
+    });
+  }
+);
 
 // ---------------------------------------------------------------------------
 // U1 / AD09: Server-side OTP endpoints replacing insecure client Toast OTP
@@ -399,26 +441,42 @@ export const requestOtp = onCall(async (request) => {
 async function verifyOtpChallenge(email: string, otp: string, purpose: "register" | "reset"): Promise<void> {
   const normalizedEmail = email.trim().toLowerCase();
   const ref = db.collection("otpChallenges").doc(`${purpose}_${hashEmail(normalizedEmail)}`);
-  await db.runTransaction(async (tx) => {
+  const outcome = await db.runTransaction(async (tx) => {
     const snap = await tx.get(ref);
     if (!snap.exists) {
-      throw new HttpsError("failed-precondition", "OTP not requested.");
+      return "NOT_REQUESTED" as const;
     }
     const data = snap.data()!;
     if (Date.now() > Number(data.expiresAtMillis)) {
       tx.delete(ref);
-      throw new HttpsError("deadline-exceeded", "OTP expired.");
+      return "EXPIRED" as const;
     }
-    if (Number(data.attempts) >= Number(data.maxAttempts)) {
-      throw new HttpsError("resource-exhausted", "Too many OTP attempts.");
+    const attempts = Number(data.attempts ?? 0);
+    const maxAttempts = Number(data.maxAttempts ?? 5);
+    if (attempts >= maxAttempts) {
+      return "EXHAUSTED" as const;
     }
     const expectedHash = sha256Hex(`${normalizedEmail}|${otp.trim()}`);
     if (expectedHash !== data.otpHash) {
-      tx.update(ref, { attempts: Number(data.attempts) + 1 });
-      throw new HttpsError("invalid-argument", "Invalid OTP code.");
+      tx.update(ref, { attempts: attempts + 1 });
+      return "INVALID" as const;
     }
     tx.delete(ref);
+    return "OK" as const;
   });
+
+  if (outcome === "NOT_REQUESTED") {
+    throw new HttpsError("failed-precondition", "OTP not requested.");
+  }
+  if (outcome === "EXPIRED") {
+    throw new HttpsError("deadline-exceeded", "OTP expired.");
+  }
+  if (outcome === "EXHAUSTED") {
+    throw new HttpsError("resource-exhausted", "Too many OTP attempts.");
+  }
+  if (outcome === "INVALID") {
+    throw new HttpsError("invalid-argument", "Invalid OTP code.");
+  }
 }
 
 export const registerWithOtp = onCall(async (request) => {
