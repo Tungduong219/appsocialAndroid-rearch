@@ -23,10 +23,16 @@ Phiên bản tái thiết kế toàn diện từ dự án gốc [`NgADung05/apps
 ### Yêu cầu môi trường
 - JDK 21 (hoặc JDK 17+) & Android SDK (`compileSdk = 36`, `minSdk = 26`).
 - Node.js + npm (cho `firebase/functions` và `firebase/tests`).
-- Repo giữ nguyên `app/google-services.json` từ đồ án gốc (`btl-adrnc-b06ae`) để các thành viên clone về có thể build ngay; khi chạy thử cục bộ không đụng dữ liệu thật, hãy dùng biến thể `emulatorDebug` kết hợp Firebase Emulator Suite.
+- Repo **không** lưu `app/google-services.json` chứa API key thật (đã được `.gitignore` loại trừ).
+  - Để build/chạy thử cục bộ với Firebase Emulator Suite (không cần key thật), dùng biến thể `emulatorDebug` (đã có cấu hình dummy tại `app/src/emulatorDebug/google-services.json`).
+  - Để build biến thể kết nối Firebase cloud (`debug` / `release`), tải `google-services.json` đã siết quyền từ Firebase Console đặt vào `app/google-services.json` (xem mẫu tại `app/google-services.example.json`).
 
 ### Chạy toàn bộ Unit Test + ArchUnit + Build APK
 ```powershell
+# Trên repo mới clone (không cần app/google-services.json thật):
+.\gradlew :domain:test :data:testDebugUnitTest :app:testEmulatorDebugUnitTest :app:assembleEmulatorDebug
+
+# Khi đã đặt app/google-services.json cục bộ (không commit):
 .\gradlew :domain:test :data:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug :app:assembleEmulatorDebug
 ```
 *(Lưu ý: Trên Windows nếu thư mục chứa ký tự tiếng Việt có dấu, `build.gradle.kts` tự động ánh xạ `buildDirectory` sang thư mục tạm ASCII để tránh lỗi `@argfile` `CP_ACP` của JVM; khi chạy wrapper bị lỗi đường dẫn Unicode có thể gọi trực tiếp `gradle.bat` ở biến môi trường/cache.)*

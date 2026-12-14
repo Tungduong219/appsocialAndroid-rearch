@@ -24,3 +24,12 @@ node_modules/
 firebase/functions/lib/
 .firebase/
 firebase/.firebase/
+
+# Firebase client credentials & Android signing keys (never commit real keys)
+**/google-services.json
+!app/src/emulatorDebug/google-services.json
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example

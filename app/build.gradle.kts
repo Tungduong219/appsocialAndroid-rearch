@@ -55,6 +55,15 @@ android {
     }
 }
 
+androidComponents {
+    beforeVariants(selector().withBuildType("emulatorDebug")) { variantBuilder ->
+        (variantBuilder as? com.android.build.api.variant.HasHostTestsBuilder)
+            ?.hostTests
+            ?.get(com.android.build.api.variant.HostTestBuilder.UNIT_TEST_TYPE)
+            ?.enable = true
+    }
+}
+
 dependencies {
     implementation(project(":domain"))
     implementation(project(":device"))
